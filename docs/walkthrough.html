@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Progressive Reveal in MCP — How the Protocol Guides Agent Reasoning</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-2: #334155;
+            --border: #475569;
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+            --accent: #38bdf8;
+            --accent-dim: #0ea5e9;
+            --green: #4ade80;
+            --green-dim: #22c55e;
+            --red: #f87171;
+            --red-dim: #ef4444;
+            --orange: #fb923c;
+            --purple: #a78bfa;
+            --yellow: #fbbf24;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.7; overflow-x: hidden;
+        }
+        .container { max-width: 960px; margin: 0 auto; padding: 2rem; }
+
+        /* Hero */
+        .hero { text-align: center; padding: 4rem 2rem; }
+        .hero h1 {
+            font-size: 2.4rem; font-weight: 700; margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, var(--accent), var(--purple));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .hero .subtitle { font-size: 1.2rem; color: var(--text-dim); max-width: 640px; margin: 0 auto; }
+
+        /* Sections */
+        .section { margin: 3rem 0; opacity: 0; transform: translateY(30px); transition: all 0.6s ease-out; }
+        .section.visible { opacity: 1; transform: translateY(0); }
+        .section h2 {
+            font-size: 1.5rem; font-weight: 600; color: var(--accent); margin-bottom: 1rem;
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        .section h2 .num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 32px; height: 32px; border-radius: 50%; background: var(--accent);
+            color: var(--bg); font-size: 0.9rem; font-weight: 700; flex-shrink: 0;
+        }
+        .section h3 { font-size: 1.1rem; color: var(--text); margin: 1.5rem 0 0.75rem; }
+        .section p { color: var(--text-dim); margin-bottom: 1rem; max-width: 720px; }
+
+        /* Code */
+        .code-block {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+            padding: 1.25rem; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem; line-height: 1.6; overflow-x: auto; margin: 1rem 0; white-space: pre;
+        }
+        .code-block .key { color: var(--accent); }
+        .code-block .str { color: var(--green); }
+        .code-block .num { color: var(--orange); }
+        .code-block .comment { color: var(--text-dim); font-style: italic; }
+        .code-block .keyword { color: var(--purple); }
+
+        /* Flow diagrams */
+        .flow-diagram {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+            padding: 1.5rem; margin: 1.5rem 0; position: relative; overflow: hidden;
+        }
+
+        /* Animated step rows */
+        .reveal-step {
+            display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0;
+            opacity: 0; transform: translateX(-20px); transition: all 0.5s ease-out;
+        }
+        .reveal-step.visible { opacity: 1; transform: translateX(0); }
+        .step-num {
+            width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
+        }
+        .step-num.blue { background: var(--accent); color: var(--bg); }
+        .step-num.orange { background: var(--orange); color: var(--bg); }
+        .step-num.green { background: var(--green-dim); color: var(--bg); }
+        .step-num.purple { background: var(--purple); color: var(--bg); }
+        .step-content { flex: 1; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+        .step-box {
+            padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600;
+            font-size: 0.8rem; text-align: center;
+        }
+        .step-box.agent { background: rgba(56,189,248,0.1); border: 2px solid var(--accent); color: var(--accent); }
+        .step-box.server { background: rgba(74,222,128,0.1); border: 2px solid var(--green); color: var(--green); }
+        .step-box.gate { background: rgba(251,146,60,0.1); border: 2px solid var(--orange); color: var(--orange); }
+        .step-box.result { background: rgba(167,139,250,0.1); border: 2px solid var(--purple); color: var(--purple); }
+        .step-box.final { background: rgba(74,222,128,0.1); border: 2px solid var(--green); color: var(--green); }
+        .step-desc { font-size: 0.75rem; color: var(--text-dim); font-style: italic; }
+        .step-arrow { color: var(--text-dim); }
+
+        /* Gate tests */
+        .gate-demo { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin: 1.5rem 0; }
+        .gate-test {
+            display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; margin: 0.5rem 0;
+            border-radius: 8px; background: var(--surface-2); opacity: 0; transform: translateX(-20px);
+            transition: all 0.4s ease-out; flex-wrap: wrap;
+        }
+        .gate-test.visible { opacity: 1; transform: translateX(0); }
+        .gate-test .input { font-family: monospace; font-size: 0.8rem; color: var(--text); flex: 1; min-width: 200px; }
+        .gate-test .badge {
+            padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem;
+            font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
+        }
+        .gate-test .badge.pass { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+        .gate-test .badge.reject { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+        .gate-test .reason { font-size: 0.75rem; color: var(--text-dim); width: 100%; padding-left: 1rem; margin-top: 0.25rem; }
+
+        /* Comparison */
+        .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1.5rem 0; }
+        @media (max-width: 700px) { .comparison { grid-template-columns: 1fr; } }
+        .comparison-panel { background: var(--surface); border-radius: 12px; padding: 1.5rem; }
+        .comparison-panel.bad { border: 2px solid rgba(248,113,113,0.3); }
+        .comparison-panel.good { border: 2px solid rgba(74,222,128,0.3); }
+        .comparison-panel h4 { font-size: 0.9rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .comparison-panel.bad h4 { color: var(--red); }
+        .comparison-panel.good h4 { color: var(--green); }
+        .ctx-item {
+            display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0;
+            font-size: 0.8rem; color: var(--text-dim); opacity: 0; transform: translateX(-10px);
+            transition: all 0.3s ease-out;
+        }
+        .ctx-item.visible { opacity: 1; transform: translateX(0); }
+        .ctx-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .comparison-panel.bad .dot { background: var(--red); }
+        .comparison-panel.good .dot { background: var(--green); }
+        .ctx-bar { height: 20px; border-radius: 4px; margin: 0.5rem 0; overflow: hidden; }
+        .ctx-bar .fill { height: 100%; border-radius: 4px; width: 0%; transition: width 1.5s ease-out; }
+        .ctx-bar.noise .fill { background: linear-gradient(90deg, var(--red-dim), var(--red)); }
+        .ctx-bar.clean .fill { background: linear-gradient(90deg, var(--green-dim), var(--green)); }
+
+        /* A2A diagram */
+        .a2a-diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; margin: 1.5rem 0; }
+        .a2a-layer {
+            display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+            margin: 0.75rem 0; opacity: 0; transform: translateY(15px);
+            transition: all 0.5s ease-out; flex-wrap: wrap;
+        }
+        .a2a-layer.visible { opacity: 1; transform: translateY(0); }
+        .a2a-box { padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; text-align: center; }
+        .a2a-box.user { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+        .a2a-box.orch { background: rgba(56,189,248,0.1); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+        .a2a-box.sub { background: rgba(167,139,250,0.1); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+        .a2a-box.mcp { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+        .a2a-arrow { color: var(--text-dim); font-size: 1.2rem; }
+        .a2a-label { font-size: 0.7rem; color: var(--text-dim); text-align: center; font-style: italic; }
+        .a2a-boundary {
+            border: 2px dashed var(--border); border-radius: 10px; padding: 1rem; margin: 0.75rem 0; position: relative;
+        }
+        .a2a-boundary .blabel {
+            position: absolute; top: -10px; left: 16px; background: var(--surface);
+            padding: 0 8px; font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em;
+        }
+
+        /* Callouts */
+        .callout { border-radius: 8px; padding: 1.25rem; margin: 1.5rem 0; font-size: 0.9rem; }
+        .callout.insight { background: rgba(56,189,248,0.08); border-left: 3px solid var(--accent); }
+        .callout.warning { background: rgba(251,191,60,0.08); border-left: 3px solid var(--yellow); }
+        .callout.research { background: rgba(167,139,250,0.08); border-left: 3px solid var(--purple); }
+        .callout strong { color: var(--text); }
+        .callout p { color: var(--text-dim); margin-bottom: 0.5rem; }
+        .callout p:last-child { margin-bottom: 0; }
+        .callout .cite { font-size: 0.8rem; color: var(--text-dim); font-style: italic; }
+
+        /* Metrics */
+        .metric-row { display: flex; gap: 1.5rem; margin: 1.5rem 0; flex-wrap: wrap; }
+        .metric {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+            padding: 1.25rem; text-align: center; flex: 1; min-width: 180px;
+        }
+        .metric .value { font-size: 2rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .metric .value.bad { color: var(--red); }
+        .metric .value.good { color: var(--green); }
+        .metric .value.neutral { color: var(--accent); }
+        .metric .label { font-size: 0.8rem; color: var(--text-dim); }
+
+        /* Buttons */
+        .play-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.5rem;
+            border: 2px solid var(--accent); background: rgba(56,189,248,0.1); color: var(--accent);
+            border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+            transition: all 0.2s; margin: 0.5rem 0;
+        }
+        .play-btn:hover { background: rgba(56,189,248,0.2); transform: translateY(-1px); }
+
+        /* Nav dots */
+        .nav-dots {
+            position: fixed; right: 1.5rem; top: 50%; transform: translateY(-50%);
+            display: flex; flex-direction: column; gap: 0.75rem; z-index: 100;
+        }
+        @media (max-width: 700px) { .nav-dots { display: none; } }
+        .nav-dot {
+            width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2);
+            border: 1px solid var(--border); cursor: pointer; transition: all 0.3s;
+        }
+        .nav-dot.active { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px rgba(56,189,248,0.4); }
+
+        .sep { border: none; border-top: 1px solid var(--surface-2); margin: 3rem 0; }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        .toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem 2rem; margin: 2rem 0; }
+        .toc h3 { color: var(--text); margin-bottom: 0.75rem; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .toc ul { list-style: none; padding: 0; }
+        .toc li { padding: 0.3rem 0; }
+        .toc a { color: var(--text-dim); font-size: 0.9rem; transition: color 0.2s; }
+        .toc a:hover { color: var(--accent); }
+    </style>
+</head>
+<body>
+<nav class="nav-dots" id="navDots"></nav>
+<div class="container">
+
+    <div class="hero">
+        <h1>Progressive Reveal in MCP</h1>
+        <p class="subtitle">
+            How the protocol guides agent reasoning through layers of
+            capability discovery &mdash; demonstrated with a working
+            Python MCP server.
+        </p>
+    </div>
+
+    <div class="toc">
+        <h3>What this covers</h3>
+        <ul>
+            <li><a href="#s1">1. The Core Idea &mdash; MCP reveals capabilities in layers</a></li>
+            <li><a href="#s2">2. Level 0: Service Discovery &mdash; What exists?</a></li>
+            <li><a href="#s3">3. Level 1: Tool Discovery &mdash; What can this service do?</a></li>
+            <li><a href="#s4">4. Level 2: Tool Use &mdash; Summary + what detail is available?</a></li>
+            <li><a href="#s5">5. Level 3: Deep Data &mdash; Validated detail</a></li>
+            <li><a href="#s6">6. Validation Gates &mdash; Schema enforcement at every level</a></li>
+            <li><a href="#s7">7. Context Management &mdash; The churn problem</a></li>
+            <li><a href="#s8">8. A2A + Object Handoff &mdash; The solution</a></li>
+            <li><a href="#s9">9. Run It Yourself</a></li>
+        </ul>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S1: CORE IDEA -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s1">
+        <h2><span class="num">1</span> The Core Idea</h2>
+        <p>
+            An API requires the caller to already know what to ask for.
+            MCP is different. The server <strong>progressively reveals
+            capabilities</strong> &mdash; each response tells the agent what
+            it can do next. The agent builds understanding layer by layer,
+            guided by the protocol.
+        </p>
+
+        <p>
+            Here is the full shape. An agent starts knowing nothing about
+            platform services and navigates to validated income data in four
+            levels. Each level reveals the doors behind it.
+        </p>
+
+        <button class="play-btn" onclick="playOverview()">&#9654; Watch the full flow</button>
+
+        <div class="flow-diagram" id="overviewFlow">
+            <div class="reveal-step ov" id="ov-0">
+                <div class="step-num blue">0</div>
+                <div class="step-content">
+                    <div class="step-box agent">discover_services()</div>
+                    <span class="step-arrow">&rarr;</span>
+                    <div class="step-box server">4 platform service domains</div>
+                    <span class="step-desc">&mdash; agent learns Data Enrichment, Geocoding, Spatial Analysis, Mapping exist</span>
+                </div>
+            </div>
+            <div class="reveal-step ov" id="ov-1">
+                <div class="step-num blue">1</div>
+                <div class="step-content">
+                    <div class="step-box agent">explore_service("data_enrichment")</div>
+                    <span class="step-arrow">&rarr;</span>
+                    <div class="step-box server">4 tools revealed</div>
+                    <span class="step-desc">&mdash; get_demographics, enrich_layer, build_report, create_comparison</span>
+                </div>
+            </div>
+            <div class="reveal-step ov" id="ov-2">
+                <div class="step-num orange">G</div>
+                <div class="step-content">
+                    <div class="step-box gate">Validation Gate</div>
+                    <span class="step-desc">&mdash; service_name checked against enum. "weather_forecast" &rarr; rejected. "data_enrichment" &rarr; pass.</span>
+                </div>
+            </div>
+            <div class="reveal-step ov" id="ov-3">
+                <div class="step-num blue">2</div>
+                <div class="step-content">
+                    <div class="step-box agent">get_demographics(address)</div>
+                    <span class="step-arrow">&rarr;</span>
+                    <div class="step-box server">Summary + 7 detail categories</div>
+                    <span class="step-desc">&mdash; population, income, housing, education, employment, health, spending</span>
+                </div>
+            </div>
+            <div class="reveal-step ov" id="ov-4">
+                <div class="step-num orange">G</div>
+                <div class="step-content">
+                    <div class="step-box gate">Validation Gate</div>
+                    <span class="step-desc">&mdash; address min 5 chars, radius 100-5000, detail_category checked against enum</span>
+                </div>
+            </div>
+            <div class="reveal-step ov" id="ov-5">
+                <div class="step-num blue">3</div>
+                <div class="step-content">
+                    <div class="step-box agent">get_demographics(address, "income")</div>
+                    <span class="step-arrow">&rarr;</span>
+                    <div class="step-box server">Validated income data</div>
+                    <span class="step-desc">&mdash; 11 data fields, all from platform (not LLM training data)</span>
+                </div>
+            </div>
+            <div class="reveal-step ov" id="ov-6">
+                <div class="step-num green">&#10003;</div>
+                <div class="step-content">
+                    <div class="step-box final">Agent has validated, tool-sourced data</div>
+                    <span class="step-desc">&mdash; every value came through the protocol, gated at every level</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="callout insight">
+            <p><strong>Each level revealed what the agent couldn't have known before.</strong></p>
+            <p>
+                The agent didn't know Data Enrichment existed until Level 0 told it.
+                Didn't know get_demographics existed until Level 1 told it.
+                Didn't know income detail was available until Level 2 told it.
+                The protocol taught the agent which questions to ask.
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S2: LEVEL 0 -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s2">
+        <h2><span class="num">2</span> Level 0 &mdash; Service Discovery</h2>
+        <p>
+            The agent's entry point. It calls <code>discover_services()</code>
+            with no parameters. It doesn't know what platform offers yet.
+        </p>
+
+        <h3>Agent calls:</h3>
+        <div class="code-block"><span class="comment">// Starting point — what services exist?</span>
+discover_services()</div>
+
+        <h3>Server responds:</h3>
+        <div class="code-block">{
+  <span class="key">"status"</span>: <span class="str">"service_catalog"</span>,
+  <span class="key">"available_services"</span>: [
+    {
+      <span class="key">"service_id"</span>: <span class="str">"data_enrichment"</span>,
+      <span class="key">"name"</span>: <span class="str">"Data Enrichment"</span>,
+      <span class="key">"description"</span>: <span class="str">"Enrich locations with demographic, socioeconomic, and spending data..."</span>,
+      <span class="key">"tool_count"</span>: <span class="num">4</span>
+    },
+    {
+      <span class="key">"service_id"</span>: <span class="str">"geocoding"</span>,
+      <span class="key">"name"</span>: <span class="str">"Geocoding"</span>,
+      <span class="key">"description"</span>: <span class="str">"Convert addresses to coordinates and coordinates to addresses..."</span>,
+      <span class="key">"tool_count"</span>: <span class="num">3</span>
+    },
+    { <span class="key">"service_id"</span>: <span class="str">"spatial_analysis"</span>, <span class="comment">/* ... */</span> },
+    { <span class="key">"service_id"</span>: <span class="str">"mapping"</span>, <span class="comment">/* ... */</span> }
+  ],
+  <span class="key">"next_step"</span>: <span class="str">"Call explore_service() with a service_id..."</span>
+}</div>
+
+        <div class="callout insight">
+            <p><strong>The agent sees 4 services, not 13 tools.</strong></p>
+            <p>
+                There are 13 tools across these services. But the agent only sees
+                4 high-level domains right now. It reads the descriptions and reasons:
+                "I need demographic data &mdash; Data Enrichment sounds right."
+                The 9 tools in other services stay hidden until relevant.
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S3: LEVEL 1 -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s3">
+        <h2><span class="num">3</span> Level 1 &mdash; Tool Discovery</h2>
+        <p>
+            The agent picks Data Enrichment and asks what tools it has.
+            The server reveals capabilities that weren't visible at Level 0.
+        </p>
+
+        <h3>Agent calls:</h3>
+        <div class="code-block"><span class="comment">// Level 1 — what tools does this service have?</span>
+explore_service(<span class="str">"data_enrichment"</span>)</div>
+
+        <h3>Server responds:</h3>
+        <div class="code-block">{
+  <span class="key">"status"</span>: <span class="str">"tool_catalog"</span>,
+  <span class="key">"service"</span>: { <span class="key">"name"</span>: <span class="str">"Data Enrichment"</span>, <span class="comment">/* ... */</span> },
+  <span class="key">"available_tools"</span>: [
+    {
+      <span class="key">"tool_name"</span>: <span class="str">"get_demographics"</span>,
+      <span class="key">"description"</span>: <span class="str">"Get demographic data for an area around an address..."</span>
+    },
+    {
+      <span class="key">"tool_name"</span>: <span class="str">"enrich_layer"</span>,
+      <span class="key">"description"</span>: <span class="str">"Add demographic columns to an existing feature layer..."</span>
+    },
+    {
+      <span class="key">"tool_name"</span>: <span class="str">"build_report"</span>,
+      <span class="key">"description"</span>: <span class="str">"Generate a formatted demographic report..."</span>
+    },
+    {
+      <span class="key">"tool_name"</span>: <span class="str">"create_comparison"</span>,
+      <span class="key">"description"</span>: <span class="str">"Compare demographics across multiple locations..."</span>
+    }
+  ]
+}</div>
+
+        <div class="callout insight">
+            <p><strong>These tools didn't exist in the agent's world until now.</strong></p>
+            <p>
+                At Level 0, the agent knew "Data Enrichment" as a name and description.
+                Now it sees specific tools it can call. The protocol revealed them.
+                This is the thing an API cannot do &mdash; an API requires the caller
+                to already know what endpoints exist.
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S4: LEVEL 2 -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s4">
+        <h2><span class="num">4</span> Level 2 &mdash; Summary + Category Discovery</h2>
+        <p>
+            The agent calls <code>get_demographics</code> with just an address.
+            The server returns a summary <em>and reveals what detail categories
+            are available for this location</em>.
+        </p>
+
+        <h3>Agent calls:</h3>
+        <div class="code-block">get_demographics({
+  <span class="key">"address"</span>: <span class="str">"123 Main Street, San Diego, CA"</span>
+  <span class="comment">// no detail_category — discovering what's available</span>
+})</div>
+
+        <h3>Server responds:</h3>
+        <div class="code-block">{
+  <span class="key">"status"</span>: <span class="str">"summary"</span>,
+  <span class="key">"query_context"</span>: {
+    <span class="key">"geocoded"</span>: { <span class="key">"latitude"</span>: <span class="num">32.7157</span>, <span class="key">"longitude"</span>: <span class="num">-117.1611</span>, <span class="comment">/* ... */</span> },
+    <span class="key">"data_vintage"</span>: <span class="str">"2023 ACS 5-Year Estimates"</span>
+  },
+  <span class="key">"summary"</span>: {
+    <span class="key">"total_population"</span>: <span class="num">48520</span>,
+    <span class="key">"median_household_income"</span>: <span class="num">71450</span>,
+    <span class="key">"median_age"</span>: <span class="num">34.2</span>
+  },
+  <span class="key">"available_detail_categories"</span>: [           <span class="comment">// ← the reveal</span>
+    <span class="str">"population"</span>, <span class="str">"income"</span>, <span class="str">"housing"</span>, <span class="str">"education"</span>,
+    <span class="str">"employment"</span>, <span class="str">"health"</span>, <span class="str">"spending"</span>
+  ]
+}</div>
+
+        <div class="callout insight">
+            <p><strong>Three levels deep. Each one revealed the next set of doors.</strong></p>
+            <p>
+                Level 0: "Data Enrichment exists." Level 1: "get_demographics exists."
+                Level 2: "income detail is available." The agent couldn't have known
+                any of this from the tool schema alone &mdash; it discovered it through
+                the protocol, step by step.
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S5: LEVEL 3 -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s5">
+        <h2><span class="num">5</span> Level 3 &mdash; Validated Detail</h2>
+        <p>
+            The agent requests income detail. It knows "income" is valid because
+            the server told it so at Level 2.
+        </p>
+
+        <h3>Agent calls:</h3>
+        <div class="code-block">get_demographics({
+  <span class="key">"address"</span>: <span class="str">"123 Main Street, San Diego, CA"</span>,
+  <span class="key">"detail_category"</span>: <span class="str">"income"</span>   <span class="comment">// ← discovered from Level 2</span>
+})</div>
+
+        <h3>Server responds:</h3>
+        <div class="code-block">{
+  <span class="key">"status"</span>: <span class="str">"detail"</span>,
+  <span class="key">"query_context"</span>: { <span class="comment">/* geocoded location, radius, vintage, category */</span> },
+  <span class="key">"category"</span>: <span class="str">"income"</span>,
+  <span class="key">"data"</span>: {
+    <span class="key">"median_household_income"</span>: <span class="num">71450</span>,
+    <span class="key">"mean_household_income"</span>: <span class="num">89230</span>,
+    <span class="key">"per_capita_income"</span>: <span class="num">41280</span>,
+    <span class="key">"households_below_poverty"</span>: <span class="num">12.3</span>,
+    <span class="key">"income_under_25k"</span>: <span class="num">15.2</span>,
+    <span class="key">"income_25k_to_50k"</span>: <span class="num">18.7</span>,
+    <span class="key">"income_50k_to_75k"</span>: <span class="num">22.1</span>,
+    <span class="key">"income_75k_to_100k"</span>: <span class="num">16.8</span>,
+    <span class="key">"income_100k_to_150k"</span>: <span class="num">14.9</span>,
+    <span class="key">"income_150k_plus"</span>: <span class="num">12.3</span>,
+    <span class="key">"gini_index"</span>: <span class="num">0.46</span>
+  },
+  <span class="key">"other_available_categories"</span>: [<span class="str">"population"</span>, <span class="str">"housing"</span>, <span class="comment">/* ... */</span>]
+}</div>
+
+        <div class="callout insight">
+            <p><strong>Every value came from the tool, not the LLM.</strong></p>
+            <p>
+                The <code>query_context</code> confirms provenance &mdash; geocoded location,
+                search radius, data vintage. The response still lists other categories
+                the agent could request. The server keeps guiding.
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S6: VALIDATION GATES -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s6">
+        <h2><span class="num">6</span> Validation Gates</h2>
+        <p>
+            At every level, a validation gate runs <strong>in code, outside
+            the LLM</strong>. The LLM isn't forced &mdash; it's checked. Bad inputs
+            are rejected before the tool function executes.
+        </p>
+
+        <button class="play-btn" onclick="playGates()">&#9654; Watch the gates at each level</button>
+
+        <div class="gate-demo" id="gateDemo">
+            <div style="font-size: 0.8rem; color: var(--accent); font-weight: 600; margin-bottom: 0.5rem;">LEVEL 1 &mdash; Service Name Gate</div>
+            <div class="gate-test gt" id="gt-1">
+                <span class="input">service_name: "data_enrichment"</span>
+                <span class="badge pass">&#10003; Pass</span>
+            </div>
+            <div class="gate-test gt" id="gt-2">
+                <span class="input">service_name: "weather_forecast"</span>
+                <span class="badge reject">&#10007; Rejected</span>
+                <span class="reason">Input should be 'data_enrichment', 'geocoding', 'spatial_analysis' or 'map_services'</span>
+            </div>
+
+            <div style="font-size: 0.8rem; color: var(--accent); font-weight: 600; margin: 1rem 0 0.5rem;">LEVEL 2 &mdash; Address + Radius Gate</div>
+            <div class="gate-test gt" id="gt-3">
+                <span class="input">address: "123 Main St, San Diego, CA" &nbsp; radius: 1000</span>
+                <span class="badge pass">&#10003; Pass</span>
+            </div>
+            <div class="gate-test gt" id="gt-4">
+                <span class="input">address: "Hi" &nbsp; <em>(min 5 chars)</em></span>
+                <span class="badge reject">&#10007; Rejected</span>
+                <span class="reason">String should have at least 5 characters</span>
+            </div>
+            <div class="gate-test gt" id="gt-5">
+                <span class="input">radius_meters: 50000 &nbsp; <em>(max 5000)</em></span>
+                <span class="badge reject">&#10007; Rejected</span>
+                <span class="reason">Input should be less than or equal to 5000</span>
+            </div>
+
+            <div style="font-size: 0.8rem; color: var(--accent); font-weight: 600; margin: 1rem 0 0.5rem;">LEVEL 3 &mdash; Detail Category Gate</div>
+            <div class="gate-test gt" id="gt-6">
+                <span class="input">detail_category: "income"</span>
+                <span class="badge pass">&#10003; Pass</span>
+            </div>
+            <div class="gate-test gt" id="gt-7">
+                <span class="input">detail_category: "vibes"</span>
+                <span class="badge reject">&#10007; Rejected</span>
+                <span class="reason">Input should be 'population', 'income', 'housing', 'education', 'employment', 'health' or 'spending'</span>
+            </div>
+        </div>
+
+        <div class="callout warning">
+            <p><strong>Every rejection happens in code, not in the LLM.</strong></p>
+            <p>
+                The tool function never runs. No bad data enters the system. The agent
+                gets a structured error explaining exactly what went wrong and retries.
+                This is what makes MCP a protocol, not just an API.
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S7: CONTEXT MANAGEMENT -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s7">
+        <h2><span class="num">7</span> Context Management &mdash; The Churn Problem</h2>
+        <p>
+            The agent just navigated four levels to get income data. Progressive
+            reveal worked &mdash; the agent was guided at every step. But look at
+            what's sitting in its context window now:
+        </p>
+
+        <div class="flow-diagram">
+            <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.75rem;">
+                Everything in the agent's context after getting income data:
+            </div>
+            <div class="reveal-step visible" style="opacity: 0.5;">
+                <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">0</div>
+                <div class="step-content"><span style="font-size: 0.8rem; color: var(--text-dim);">discover_services() call + response (~1,100 chars)</span></div>
+            </div>
+            <div class="reveal-step visible" style="opacity: 0.5;">
+                <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">1</div>
+                <div class="step-content"><span style="font-size: 0.8rem; color: var(--text-dim);">explore_service() call + response (~1,350 chars)</span></div>
+            </div>
+            <div class="reveal-step visible" style="opacity: 0.7;">
+                <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">2</div>
+                <div class="step-content"><span style="font-size: 0.8rem; color: var(--text-dim);">get_demographics() summary + response (~780 chars)</span></div>
+            </div>
+            <div class="reveal-step visible" style="opacity: 1;">
+                <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">3</div>
+                <div class="step-content"><span style="font-size: 0.8rem; color: var(--text); font-weight: 600;">get_demographics() income detail (~780 chars) &larr; the data we actually need</span></div>
+            </div>
+            <div style="margin-top: 0.75rem; padding: 0.5rem 0.75rem; background: rgba(248,113,113,0.1); border-radius: 6px; font-size: 0.8rem; color: var(--red);">
+                ~4,100 characters of context. Only ~780 is the answer. The rest is navigation.
+            </div>
+        </div>
+
+        <p>
+            And that's for ONE piece of data. If the user also wants housing detail,
+            population data, or data for a second location &mdash; the context grows
+            with every call. If the agent also needs Spatial Analysis for drive times
+            and Mapping to update a layer, each domain adds its own four-level
+            navigation.
+        </p>
+
+        <div class="callout research">
+            <p><strong>Why context churn degrades agent output:</strong></p>
+            <p>
+                <strong>"Lost in the Middle"</strong> (Liu et al., TACL 2024) &mdash; LLM accuracy drops
+                when relevant info is buried in long context.
+                <span class="cite">arxiv.org/abs/2307.03172</span>
+            </p>
+            <p>
+                <strong>"Context Length Alone Hurts"</strong> (EMNLP 2025) &mdash; Performance degrades
+                14&ndash;85% as context grows, even with perfect retrieval.
+                <span class="cite">arxiv.org/abs/2510.05381</span>
+            </p>
+            <p>
+                <strong>"Context Rot"</strong> (Chroma Research) &mdash; LLMs weight all context equally.
+                They cannot filter noise the way humans can.
+                <span class="cite">trychroma.com/research/context-rot</span>
+            </p>
+            <p>
+                <strong>Anthropic</strong> &mdash; 58 tools consumed ~55K tokens before any
+                conversation. On-demand discovery reduced this by 85%.
+                <span class="cite">anthropic.com/engineering/writing-tools-for-agents</span>
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S8: A2A + OBJECT HANDOFF -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s8">
+        <h2><span class="num">8</span> A2A + Object Handoff &mdash; The Solution</h2>
+        <p>
+            Instead of the orchestrator navigating the MCP hierarchy directly,
+            it delegates to a focused sub-agent via A2A. The sub-agent does all
+            the work &mdash; discovery, progressive reveal, validation &mdash; in its own
+            isolated context. When it's done, it returns <strong>one structured
+            result</strong>. An object handoff.
+        </p>
+
+        <button class="play-btn" onclick="playComparison()">&#9654; Compare the two architectures</button>
+
+        <div class="comparison" id="ctxComparison">
+            <div class="comparison-panel bad">
+                <h4>&#10007; Orchestrator calls MCP directly</h4>
+                <div class="ctx-item ci-bad" id="ci-b0"><span class="dot"></span> discover_services() &rarr; response</div>
+                <div class="ctx-item ci-bad" id="ci-b1"><span class="dot"></span> explore_service() &rarr; response</div>
+                <div class="ctx-item ci-bad" id="ci-b2"><span class="dot"></span> get_demographics() summary &rarr; response</div>
+                <div class="ctx-item ci-bad" id="ci-b3"><span class="dot"></span> get_demographics() income &rarr; response</div>
+                <div class="ctx-bar noise" style="margin-top: 1rem;"><div class="fill" id="badBar"></div></div>
+                <div style="font-size: 0.75rem; color: var(--red); margin-top: 0.25rem;" id="badLabel"></div>
+            </div>
+            <div class="comparison-panel good">
+                <h4>&#10003; Sub-agent via A2A + object handoff</h4>
+
+                <!-- Orchestrator top -->
+                <div class="ctx-item ci-good" id="ci-g0" style="font-weight: 600; color: var(--accent);">
+                    <span class="dot" style="background: var(--accent);"></span>
+                    Orchestrator: "get income data for 123 Main St"
+                </div>
+
+                <!-- Sub-agent boundary -->
+                <div class="ctx-item ci-good" id="ci-g-boundary" style="display: block; padding: 0; border: 1px dashed var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; position: relative;">
+                    <div style="position: absolute; top: -8px; left: 10px; background: var(--surface); padding: 0 6px; font-size: 0.6rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em;">sub-agent context (disposed after)</div>
+                    <div class="ctx-item visible" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>discover_services() &rarr; response</s>
+                    </div>
+                    <div class="ctx-item visible" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>explore_service() &rarr; response</s>
+                    </div>
+                    <div class="ctx-item visible" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>get_demographics() summary &rarr; response</s>
+                    </div>
+                    <div class="ctx-item visible" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>get_demographics() income &rarr; response</s>
+                    </div>
+                </div>
+
+                <!-- Object handoff -->
+                <div class="ctx-item ci-good" id="ci-g5" style="color: var(--green); font-size: 0.7rem;">
+                    <span class="dot"></span>
+                    &darr; object handoff &mdash; only this crosses back
+                </div>
+
+                <!-- Orchestrator bottom -->
+                <div class="ctx-item ci-good" id="ci-g6" style="font-weight: 600; color: var(--green);">
+                    <span class="dot"></span>
+                    Orchestrator receives: { summary, income_detail, location }
+                </div>
+
+                <div class="ctx-bar clean" style="margin-top: 1rem;"><div class="fill" id="goodBar"></div></div>
+                <div style="font-size: 0.75rem; color: var(--green); margin-top: 0.25rem;" id="goodLabel"></div>
+            </div>
+        </div>
+
+        <div class="metric-row">
+            <div class="metric"><div class="value bad">~4,100</div><div class="label">chars in orchestrator context<br>(direct MCP calls)</div></div>
+            <div class="metric"><div class="value good">~765</div><div class="label">chars in orchestrator context<br>(A2A handoff)</div></div>
+            <div class="metric"><div class="value neutral">5.4x</div><div class="label">less context noise</div></div>
+        </div>
+
+        <button class="play-btn" onclick="playA2A()">&#9654; Watch the full architecture</button>
+
+        <div class="a2a-diagram" id="a2aDiagram">
+            <div class="a2a-layer" id="a2a-1">
+                <div class="a2a-box user">User</div>
+                <span class="a2a-arrow">&rarr;</span>
+                <div class="a2a-box orch">Orchestrator Agent</div>
+            </div>
+            <div class="a2a-label a2a-layer" id="a2a-2">"What is the income breakdown near 123 Main St?"</div>
+            <div class="a2a-layer" id="a2a-3">
+                <span class="a2a-arrow">&darr;</span>
+                <span style="font-size: 0.7rem; color: var(--text-dim);">A2A &mdash; delegates task</span>
+            </div>
+            <div class="a2a-boundary">
+                <span class="blabel">Sub-Agent Context (isolated, disposable)</span>
+                <div class="a2a-layer" id="a2a-4">
+                    <div class="a2a-box sub">Demographics Sub-Agent</div>
+                    <span class="a2a-arrow">&harr;</span>
+                    <div class="a2a-box mcp">platform MCP Server</div>
+                </div>
+                <div class="a2a-label a2a-layer" id="a2a-5">
+                    Level 0 &rarr; Level 1 &rarr; Level 2 &rarr; Level 3 (all navigation stays here)
+                </div>
+            </div>
+            <div class="a2a-layer" id="a2a-6">
+                <span class="a2a-arrow">&darr;</span>
+                <span style="font-size: 0.7rem; color: var(--text-dim);">A2A &mdash; returns structured result (object handoff)</span>
+            </div>
+            <div class="a2a-layer" id="a2a-7">
+                <div class="a2a-box orch">Orchestrator Agent</div>
+                <span class="a2a-arrow">&rarr;</span>
+                <div class="a2a-box user">User</div>
+            </div>
+            <div class="a2a-label a2a-layer" id="a2a-8">Orchestrator context: original question + ONE clean result</div>
+        </div>
+
+        <div class="callout insight">
+            <p><strong>MCP provides the protocol. A2A provides the isolation.</strong></p>
+            <p>
+                The sub-agent navigated four levels of platform services, validated at
+                every gate, got the data, and returned one clean object. The orchestrator
+                never saw <code>discover_services()</code>. Never saw
+                <code>explore_service()</code>. Just the final validated result.
+            </p>
+            <p>
+                <strong>Three protocols, three concerns:</strong><br>
+                <strong>MCP</strong> &mdash; How an agent connects to tools (Agent &rarr; Tool Server)<br>
+                <strong>A2A</strong> &mdash; How agents delegate to each other (Agent &harr; Agent)
+            </p>
+        </div>
+    </div>
+
+    <hr class="sep">
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- S9: RUN IT -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div class="section" id="s9">
+        <h2><span class="num">9</span> Run It Yourself</h2>
+        <p>
+            The working MCP server and test scripts are in this repo.
+            Everything uses mock data &mdash; no API keys needed.
+        </p>
+
+        <h3>Setup</h3>
+        <div class="code-block">python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt</div>
+
+        <h3>See the full progressive reveal navigation</h3>
+        <div class="code-block"><span class="comment"># Walks all 4 levels + context churn comparison</span>
+python3 tests/test_progressive_reveal.py</div>
+
+        <h3>See the validation gates at every level</h3>
+        <div class="code-block"><span class="comment"># Shows inputs passing and being rejected at each level</span>
+python3 tests/test_gates.py</div>
+
+        <h3>Connect with MCP Inspector</h3>
+        <div class="code-block">npx @modelcontextprotocol/inspector python3 src/server.py</div>
+
+        <h3>Project structure</h3>
+        <div class="code-block">progressive-reveal-mcp/
+├── src/
+│   ├── server.py              <span class="comment"># MCP server — hierarchical progressive reveal</span>
+│   └── mock_data.json         <span class="comment"># Mock platform service + demographic data</span>
+├── tests/
+│   ├── test_gates.py          <span class="comment"># Validation gates at every level</span>
+│   └── test_progressive_reveal.py  <span class="comment"># Full 4-level navigation + context comparison</span>
+├── docs/
+│   ├── walkthrough.html       <span class="comment"># This document</span>
+│   └── references/
+│       └── README.md          <span class="comment"># 10 research citations with full URLs</span>
+└── requirements.txt</div>
+
+        <div class="callout research">
+            <p><strong>Full research citations:</strong> See <code>docs/references/README.md</code>
+            for 10 sources on context degradation, tool count limits, and protocol architecture.</p>
+        </div>
+    </div>
+
+    <div style="text-align: center; padding: 3rem 0; color: var(--text-dim); font-size: 0.85rem;">
+        Progressive Reveal in MCP &mdash; A working demonstration
+    </div>
+
+</div>
+
+<script>
+    // Section reveal on scroll
+    const sections = document.querySelectorAll('.section');
+    const navDotsContainer = document.getElementById('navDots');
+    sections.forEach(() => {
+        const dot = document.createElement('div');
+        dot.className = 'nav-dot';
+        navDotsContainer.appendChild(dot);
+    });
+    const navDots = document.querySelectorAll('.nav-dot');
+    sections.forEach((s, i) => {
+        navDots[i].onclick = () => s.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                const idx = Array.from(sections).indexOf(entry.target);
+                navDots.forEach((d, i) => d.classList.toggle('active', i === idx));
+            }
+        });
+    }, { threshold: 0.15 });
+    sections.forEach(s => observer.observe(s));
+
+    // Overview flow
+    function playOverview() {
+        const steps = document.querySelectorAll('.reveal-step.ov');
+        steps.forEach(s => { s.style.opacity = '0'; s.style.transform = 'translateX(-20px)'; });
+        steps.forEach((step, i) => {
+            setTimeout(() => { step.style.opacity = '1'; step.style.transform = 'translateX(0)'; }, i * 450);
+        });
+    }
+    const ovObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => { if (entry.isIntersecting) { playOverview(); ovObserver.unobserve(entry.target); } });
+    }, { threshold: 0.3 });
+    const ovFlow = document.getElementById('overviewFlow');
+    if (ovFlow) ovObserver.observe(ovFlow);
+
+    // Gate demo
+    function playGates() {
+        const tests = document.querySelectorAll('.gate-test.gt');
+        tests.forEach(t => t.classList.remove('visible'));
+        tests.forEach((t, i) => { setTimeout(() => t.classList.add('visible'), i * 300); });
+    }
+
+    // Context comparison
+    function playComparison() {
+        document.querySelectorAll('.ci-bad, .ci-good').forEach(el => el.classList.remove('visible'));
+        document.getElementById('badBar').style.width = '0%';
+        document.getElementById('goodBar').style.width = '0%';
+        document.getElementById('badLabel').textContent = '';
+        document.getElementById('goodLabel').textContent = '';
+
+        const bads = document.querySelectorAll('.ci-bad');
+        bads.forEach((el, i) => {
+            setTimeout(() => {
+                el.classList.add('visible');
+                document.getElementById('badBar').style.width = ((i + 1) / bads.length * 85) + '%';
+            }, i * 400);
+        });
+        setTimeout(() => { document.getElementById('badLabel').textContent = '~4,100 chars — 4 calls + 4 responses'; }, bads.length * 400 + 200);
+        // Good side — orchestrator top, then greyed-out sub-agent work, then handoff, then orchestrator result
+        const goods = document.querySelectorAll('.ci-good');
+        const goodStart = bads.length * 400 + 400;
+        goods.forEach((el, i) => {
+            setTimeout(() => { el.classList.add('visible'); }, goodStart + i * 350);
+        });
+        setTimeout(() => {
+            document.getElementById('goodBar').style.width = '15%';
+        }, goodStart + goods.length * 350);
+        setTimeout(() => { document.getElementById('goodLabel').textContent = '~765 chars in orchestrator — sub-agent context disposed'; }, goodStart + goods.length * 350 + 300);
+    }
+
+    // A2A diagram
+    function playA2A() {
+        const layers = document.querySelectorAll('#a2aDiagram .a2a-layer');
+        layers.forEach(l => l.classList.remove('visible'));
+        layers.forEach((l, i) => { setTimeout(() => l.classList.add('visible'), i * 400); });
+    }
+</script>
+</body>
+</html>

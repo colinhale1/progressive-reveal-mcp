@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Progressive Reveal in MCP — Article Diagrams</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-2: #334155;
+            --border: #475569;
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+            --accent: #38bdf8;
+            --green: #4ade80;
+            --green-dim: #22c55e;
+            --red: #f87171;
+            --orange: #fb923c;
+            --purple: #a78bfa;
+            --yellow: #fbbf24;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.7;
+        }
+        .container { max-width: 960px; margin: 0 auto; padding: 2rem; }
+
+        /* ── DIAGRAM FRAMES ── */
+        /* Each .diagram-frame is one screenshot-ready image */
+        .diagram-frame {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            margin: 3rem 0;
+            position: relative;
+        }
+        .diagram-frame .frame-label {
+            position: absolute;
+            top: -12px;
+            left: 20px;
+            background: var(--accent);
+            color: var(--bg);
+            padding: 2px 14px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .diagram-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        /* Step rows */
+        .step-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0.6rem 0;
+        }
+        .step-num {
+            width: 28px; height: 28px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
+        }
+        .step-num.blue { background: var(--accent); color: var(--bg); }
+        .step-num.orange { background: var(--orange); color: var(--bg); }
+        .step-num.green { background: var(--green-dim); color: var(--bg); }
+        .step-num.purple { background: var(--purple); color: var(--bg); }
+        .step-content { flex: 1; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+        .step-box {
+            padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600;
+            font-size: 0.8rem; text-align: center; white-space: nowrap;
+        }
+        .step-box.agent { background: rgba(56,189,248,0.1); border: 2px solid var(--accent); color: var(--accent); }
+        .step-box.server { background: rgba(74,222,128,0.1); border: 2px solid var(--green); color: var(--green); }
+        .step-box.gate { background: rgba(251,146,60,0.1); border: 2px solid var(--orange); color: var(--orange); }
+        .step-box.result { background: rgba(167,139,250,0.1); border: 2px solid var(--purple); color: var(--purple); }
+        .step-box.final { background: rgba(74,222,128,0.1); border: 2px solid var(--green); color: var(--green); }
+        .step-desc { font-size: 0.75rem; color: var(--text-dim); font-style: italic; }
+        .step-arrow { color: var(--text-dim); }
+
+        /* Gate test rows */
+        .gate-test {
+            display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem;
+            margin: 0.5rem 0; border-radius: 8px; background: var(--surface-2); flex-wrap: wrap;
+        }
+        .gate-test .input { font-family: monospace; font-size: 0.8rem; color: var(--text); flex: 1; min-width: 200px; }
+        .gate-test .badge {
+            padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem;
+            font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap;
+        }
+        .gate-test .badge.pass { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+        .gate-test .badge.reject { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+        .gate-test .reason { font-size: 0.75rem; color: var(--text-dim); width: 100%; padding-left: 1rem; margin-top: 0.25rem; }
+
+        /* Comparison panels */
+        .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0; }
+        .comparison-panel { background: var(--surface-2); border-radius: 12px; padding: 1.5rem; }
+        .comparison-panel.bad { border: 2px solid rgba(248,113,113,0.3); }
+        .comparison-panel.good { border: 2px solid rgba(74,222,128,0.3); }
+        .comparison-panel h4 { font-size: 0.9rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .comparison-panel.bad h4 { color: var(--red); }
+        .comparison-panel.good h4 { color: var(--green); }
+        .ctx-item {
+            display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0;
+            font-size: 0.8rem; color: var(--text-dim);
+        }
+        .ctx-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .comparison-panel.bad .dot { background: var(--red); }
+        .comparison-panel.good .dot { background: var(--green); }
+        .ctx-bar { height: 20px; border-radius: 4px; margin: 0.75rem 0 0.25rem; overflow: hidden; }
+        .ctx-bar.noise .fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--red), #f87171); }
+        .ctx-bar.clean .fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--green-dim), var(--green)); }
+
+        /* Metrics */
+        .metric-row { display: flex; gap: 1.5rem; margin: 1rem 0; }
+        .metric {
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+            padding: 1.25rem; text-align: center; flex: 1;
+        }
+        .metric .value { font-size: 2rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .metric .value.bad { color: var(--red); }
+        .metric .value.good { color: var(--green); }
+        .metric .value.neutral { color: var(--accent); }
+        .metric .label { font-size: 0.8rem; color: var(--text-dim); }
+
+        /* A2A */
+        .a2a-row {
+            display: flex; align-items: center; justify-content: center;
+            gap: 0.75rem; margin: 0.75rem 0; flex-wrap: wrap;
+        }
+        .a2a-box { padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; text-align: center; }
+        .a2a-box.user { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+        .a2a-box.orch { background: rgba(56,189,248,0.1); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+        .a2a-box.sub { background: rgba(167,139,250,0.1); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+        .a2a-box.mcp { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+        .a2a-arrow { color: var(--text-dim); font-size: 1.2rem; }
+        .a2a-label { font-size: 0.7rem; color: var(--text-dim); text-align: center; font-style: italic; }
+        .a2a-boundary {
+            border: 2px dashed var(--border); border-radius: 10px; padding: 1rem; margin: 0.75rem 0; position: relative;
+        }
+        .a2a-boundary .blabel {
+            position: absolute; top: -10px; left: 16px; background: var(--surface);
+            padding: 0 8px; font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em;
+        }
+
+        /* Section label between diagrams */
+        .section-label {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            margin: 4rem 0 0.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--surface-2);
+        }
+
+        /* API vs MCP table */
+        .compare-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            font-size: 0.85rem;
+        }
+        .compare-table th {
+            text-align: left;
+            padding: 0.6rem 1rem;
+            border-bottom: 2px solid var(--border);
+            color: var(--text-dim);
+            font-weight: 600;
+        }
+        .compare-table td {
+            padding: 0.6rem 1rem;
+            border-bottom: 1px solid var(--surface-2);
+        }
+        .compare-table td:nth-child(2) { color: var(--red); }
+        .compare-table td:nth-child(3) { color: var(--green); }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <h1 style="font-size: 1.8rem; font-weight: 700; text-align: center; margin: 2rem 0 0.5rem; background: linear-gradient(135deg, var(--accent), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+        Article Diagrams — Screenshot These
+    </h1>
+    <p style="text-align: center; color: var(--text-dim); font-size: 0.9rem; margin-bottom: 3rem;">
+        Each bordered frame below is one diagram for the Medium article.<br>
+        Screenshot each one individually.
+    </p>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 1: API vs MCP — The Core Difference -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 1 — The Core Difference</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 1</span>
+        <div class="diagram-title">API vs MCP</div>
+
+        <table class="compare-table">
+            <thead>
+                <tr><th></th><th>Descriptive API</th><th>MCP Protocol</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="color: var(--text);">Discovery</td>
+                    <td>Caller must already know endpoints</td>
+                    <td>Server reveals capabilities at runtime</td>
+                </tr>
+                <tr>
+                    <td style="color: var(--text);">Input handling</td>
+                    <td>Send whatever, hope it works</td>
+                    <td>Validated against schema &mdash; rejected if wrong</td>
+                </tr>
+                <tr>
+                    <td style="color: var(--text);">On error</td>
+                    <td>Fail silently or return garbage</td>
+                    <td>Structured error, agent retries</td>
+                </tr>
+                <tr>
+                    <td style="color: var(--text);">Guidance</td>
+                    <td>None &mdash; caller is on its own</td>
+                    <td>Each response shapes the agent's next move</td>
+                </tr>
+                <tr>
+                    <td style="color: var(--text);">Enforcement</td>
+                    <td>Documentation (suggestion)</td>
+                    <td>Code-level validation (enforcement)</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div style="text-align: center; margin-top: 1rem; font-size: 0.85rem;">
+            <span style="color: var(--red);">One is a suggestion.</span>
+            &nbsp;&nbsp;
+            <span style="color: var(--green);">The other is enforcement.</span>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 2: Progressive Reveal — Full Flow -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 2 — The Full Progressive Reveal Flow</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 2</span>
+        <div class="diagram-title">Progressive Reveal &mdash; 4 Levels of Capability Discovery</div>
+
+        <div class="step-row">
+            <div class="step-num blue">0</div>
+            <div class="step-content">
+                <div class="step-box agent">discover_services()</div>
+                <span class="step-arrow">&rarr;</span>
+                <div class="step-box server">Service catalog</div>
+                <span class="step-desc">&mdash; agent learns what service domains exist</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num orange">G</div>
+            <div class="step-content">
+                <div class="step-box gate">Validation Gate</div>
+                <span class="step-desc">&mdash; service_name checked against enum</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num blue">1</div>
+            <div class="step-content">
+                <div class="step-box agent">explore_service("data_enrichment")</div>
+                <span class="step-arrow">&rarr;</span>
+                <div class="step-box server">Tool catalog</div>
+                <span class="step-desc">&mdash; tools within this service revealed</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num orange">G</div>
+            <div class="step-content">
+                <div class="step-box gate">Validation Gate</div>
+                <span class="step-desc">&mdash; address, radius constraints enforced</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num blue">2</div>
+            <div class="step-content">
+                <div class="step-box agent">get_demographics(address)</div>
+                <span class="step-arrow">&rarr;</span>
+                <div class="step-box server">Summary + detail categories</div>
+                <span class="step-desc">&mdash; agent discovers what detail is available</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num orange">G</div>
+            <div class="step-content">
+                <div class="step-box gate">Validation Gate</div>
+                <span class="step-desc">&mdash; detail_category checked against enum</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num blue">3</div>
+            <div class="step-content">
+                <div class="step-box agent">get_demographics(addr, "income")</div>
+                <span class="step-arrow">&rarr;</span>
+                <div class="step-box server">Validated detail data</div>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-num green">&#10003;</div>
+            <div class="step-content">
+                <div class="step-box final">Agent has validated, tool-sourced data</div>
+                <span class="step-desc">&mdash; every value came through the protocol, gated at every level</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 3: Validation Gates -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 3 — Validation Gates at Every Level</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 3</span>
+        <div class="diagram-title">Schema Enforcement &mdash; Gates at Every Level</div>
+
+        <div style="font-size: 0.8rem; color: var(--accent); font-weight: 600; margin-bottom: 0.5rem;">LEVEL 1 &mdash; Service Name Gate</div>
+        <div class="gate-test">
+            <span class="input">service_name: "data_enrichment"</span>
+            <span class="badge pass">&#10003; Pass</span>
+        </div>
+        <div class="gate-test">
+            <span class="input">service_name: "weather_forecast"</span>
+            <span class="badge reject">&#10007; Rejected</span>
+            <span class="reason">Input should be 'data_enrichment', 'geocoding', 'spatial_analysis' or 'mapping'</span>
+        </div>
+
+        <div style="font-size: 0.8rem; color: var(--accent); font-weight: 600; margin: 1rem 0 0.5rem;">LEVEL 2 &mdash; Address + Radius Gate</div>
+        <div class="gate-test">
+            <span class="input">address: "123 Main St, San Diego, CA" &nbsp; radius: 1000</span>
+            <span class="badge pass">&#10003; Pass</span>
+        </div>
+        <div class="gate-test">
+            <span class="input">radius_meters: 50000 &nbsp; <em>(max is 5000)</em></span>
+            <span class="badge reject">&#10007; Rejected</span>
+            <span class="reason">Input should be less than or equal to 5000</span>
+        </div>
+
+        <div style="font-size: 0.8rem; color: var(--accent); font-weight: 600; margin: 1rem 0 0.5rem;">LEVEL 3 &mdash; Detail Category Gate</div>
+        <div class="gate-test">
+            <span class="input">detail_category: "income"</span>
+            <span class="badge pass">&#10003; Pass</span>
+        </div>
+        <div class="gate-test">
+            <span class="input">detail_category: "vibes"</span>
+            <span class="badge reject">&#10007; Rejected</span>
+            <span class="reason">Input should be 'population', 'income', 'housing', 'education', 'employment', 'health' or 'spending'</span>
+        </div>
+
+        <div style="text-align: center; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--surface-2); font-size: 0.85rem; color: var(--text-dim);">
+            Every rejection happens in <strong style="color: var(--text);">code</strong>, outside the LLM.
+            The tool function never runs. The agent gets a structured error and retries.
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 4: Context Churn -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 4 — The Context Churn Problem</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 4</span>
+        <div class="diagram-title">Context Churn &mdash; What's in the Agent's Window After Navigation</div>
+
+        <div class="step-row" style="opacity: 0.4;">
+            <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">0</div>
+            <div class="step-content"><span style="font-size: 0.8rem; color: var(--text-dim);">discover_services() call + response (~1,100 chars)</span></div>
+        </div>
+        <div class="step-row" style="opacity: 0.4;">
+            <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">1</div>
+            <div class="step-content"><span style="font-size: 0.8rem; color: var(--text-dim);">explore_service() call + response (~1,350 chars)</span></div>
+        </div>
+        <div class="step-row" style="opacity: 0.5;">
+            <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">2</div>
+            <div class="step-content"><span style="font-size: 0.8rem; color: var(--text-dim);">get_demographics() summary + response (~780 chars)</span></div>
+        </div>
+        <div class="step-row" style="opacity: 1;">
+            <div class="step-num blue" style="width: 22px; height: 22px; font-size: 0.65rem;">3</div>
+            <div class="step-content"><span style="font-size: 0.8rem; color: var(--text); font-weight: 600;">get_demographics() detail (~780 chars) &larr; the data we actually need</span></div>
+        </div>
+
+        <div style="margin-top: 1rem; padding: 0.75rem; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.2); border-radius: 8px; text-align: center;">
+            <span style="font-size: 1.1rem; font-weight: 700; color: var(--red);">~4,100 characters</span>
+            <span style="font-size: 0.85rem; color: var(--text-dim);"> in context. Only </span>
+            <span style="font-size: 1.1rem; font-weight: 700; color: var(--green);">~780</span>
+            <span style="font-size: 0.85rem; color: var(--text-dim);"> is the answer. The rest is navigation.</span>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 5: Context Comparison — Side by Side -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 5 — Architecture Comparison</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 5</span>
+        <div class="diagram-title">Direct MCP Calls vs Sub-Agent with Object Handoff</div>
+
+        <div class="comparison">
+            <div class="comparison-panel bad">
+                <h4>&#10007; Orchestrator calls MCP directly</h4>
+                <div class="ctx-item"><span class="dot"></span> discover_services() &rarr; response</div>
+                <div class="ctx-item"><span class="dot"></span> explore_service() &rarr; response</div>
+                <div class="ctx-item"><span class="dot"></span> get_demographics() summary &rarr; response</div>
+                <div class="ctx-item"><span class="dot"></span> get_demographics() income &rarr; response</div>
+                <div class="ctx-bar noise"><div class="fill" style="width: 85%;"></div></div>
+                <div style="font-size: 0.75rem; color: var(--red);">~4,100 chars &mdash; 4 calls + 4 responses</div>
+            </div>
+
+            <div class="comparison-panel good">
+                <h4>&#10003; Sub-agent via A2A + object handoff</h4>
+
+                <div class="ctx-item" style="font-weight: 600; color: var(--accent);">
+                    <span class="dot" style="background: var(--accent);"></span>
+                    Orchestrator: "get income data for this address"
+                </div>
+
+                <div style="border: 1px dashed var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.5rem 0; position: relative;">
+                    <div style="position: absolute; top: -8px; left: 10px; background: var(--surface-2); padding: 0 6px; font-size: 0.6rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em;">sub-agent context (disposed after)</div>
+                    <div class="ctx-item" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>discover_services() &rarr; response</s>
+                    </div>
+                    <div class="ctx-item" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>explore_service() &rarr; response</s>
+                    </div>
+                    <div class="ctx-item" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>get_demographics() summary &rarr; response</s>
+                    </div>
+                    <div class="ctx-item" style="opacity: 0.35; color: var(--text-dim);">
+                        <span class="dot" style="background: var(--text-dim);"></span>
+                        <s>get_demographics() income &rarr; response</s>
+                    </div>
+                </div>
+
+                <div class="ctx-item" style="color: var(--green); font-size: 0.7rem;">
+                    <span class="dot"></span>
+                    &darr; object handoff &mdash; only this crosses back
+                </div>
+
+                <div class="ctx-item" style="font-weight: 600; color: var(--green);">
+                    <span class="dot"></span>
+                    Orchestrator receives: { summary, income_detail, location }
+                </div>
+
+                <div class="ctx-bar clean"><div class="fill" style="width: 15%;"></div></div>
+                <div style="font-size: 0.75rem; color: var(--green);">~765 chars &mdash; sub-agent context disposed</div>
+            </div>
+        </div>
+
+        <div class="metric-row">
+            <div class="metric"><div class="value bad">~4,100</div><div class="label">chars in orchestrator<br>(direct calls)</div></div>
+            <div class="metric"><div class="value good">~765</div><div class="label">chars in orchestrator<br>(A2A handoff)</div></div>
+            <div class="metric"><div class="value neutral">5.4x</div><div class="label">less context noise</div></div>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 6: Full Architecture — MCP + A2A -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 6 — The Full Architecture</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 6</span>
+        <div class="diagram-title">MCP + A2A &mdash; The Complete Pattern</div>
+
+        <div class="a2a-row">
+            <div class="a2a-box user">User</div>
+            <span class="a2a-arrow">&rarr;</span>
+            <div class="a2a-box orch">Orchestrator Agent</div>
+        </div>
+        <div class="a2a-row">
+            <div class="a2a-label">"What is the income breakdown near 123 Main St?"</div>
+        </div>
+        <div class="a2a-row">
+            <span class="a2a-arrow">&darr;</span>
+            <span style="font-size: 0.7rem; color: var(--text-dim);">A2A &mdash; delegates task</span>
+        </div>
+
+        <div class="a2a-boundary">
+            <span class="blabel">Sub-Agent Context (isolated, disposable)</span>
+
+            <div class="a2a-row">
+                <div class="a2a-box sub">Demographics Sub-Agent</div>
+                <span class="a2a-arrow">&harr;</span>
+                <div class="a2a-box mcp">MCP Server</div>
+            </div>
+            <div class="a2a-row">
+                <div class="a2a-label">
+                    Level 0: discover &rarr; Level 1: explore &rarr; Level 2: summary &rarr; Level 3: detail
+                </div>
+            </div>
+            <div class="a2a-row">
+                <div class="a2a-label" style="font-size: 0.65rem;">
+                    All intermediate calls, validation retries, and navigation stay HERE
+                </div>
+            </div>
+        </div>
+
+        <div class="a2a-row">
+            <span class="a2a-arrow">&darr;</span>
+            <span style="font-size: 0.7rem; color: var(--text-dim);">A2A &mdash; returns structured result (object handoff)</span>
+        </div>
+        <div class="a2a-row">
+            <div class="a2a-box orch">Orchestrator Agent</div>
+            <span class="a2a-arrow">&rarr;</span>
+            <div class="a2a-box user">User</div>
+        </div>
+        <div class="a2a-row">
+            <div class="a2a-label">Orchestrator context: original question + ONE clean result</div>
+        </div>
+
+        <div style="text-align: center; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--surface-2);">
+            <span style="font-size: 0.85rem;">
+                <strong style="color: var(--accent);">MCP</strong>
+                <span style="color: var(--text-dim);"> &mdash; Agent &rarr; Tool Server &nbsp;&nbsp;&nbsp;&nbsp; </span>
+                <strong style="color: var(--purple);">A2A</strong>
+                <span style="color: var(--text-dim);"> &mdash; Agent &harr; Agent</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- DIAGRAM 7: Research Citations -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Diagram 7 — Research (optional, for credibility)</div>
+    <div class="diagram-frame">
+        <span class="frame-label">Diagram 7</span>
+        <div class="diagram-title">Why Context Management Matters &mdash; The Research</div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.5rem;">
+            <div style="padding: 1rem; background: var(--surface-2); border-radius: 8px;">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-bottom: 0.5rem;">"Lost in the Middle"</div>
+                <div style="font-size: 0.75rem; color: var(--text-dim);">Liu et al., TACL 2024</div>
+                <div style="font-size: 0.8rem; color: var(--text); margin-top: 0.5rem;">LLM accuracy drops when relevant info is buried in long context</div>
+            </div>
+            <div style="padding: 1rem; background: var(--surface-2); border-radius: 8px;">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-bottom: 0.5rem;">"Context Length Alone Hurts"</div>
+                <div style="font-size: 0.75rem; color: var(--text-dim);">EMNLP 2025</div>
+                <div style="font-size: 0.8rem; color: var(--text); margin-top: 0.5rem;">Performance degrades 14&ndash;85% as context grows, even with perfect retrieval</div>
+            </div>
+            <div style="padding: 1rem; background: var(--surface-2); border-radius: 8px;">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-bottom: 0.5rem;">"Context Rot"</div>
+                <div style="font-size: 0.75rem; color: var(--text-dim);">Chroma Research</div>
+                <div style="font-size: 0.8rem; color: var(--text); margin-top: 0.5rem;">LLMs weight all context equally &mdash; they cannot selectively filter noise</div>
+            </div>
+            <div style="padding: 1rem; background: var(--surface-2); border-radius: 8px;">
+                <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-bottom: 0.5rem;">Anthropic: Tool Use</div>
+                <div style="font-size: 0.75rem; color: var(--text-dim);">Engineering Blog</div>
+                <div style="font-size: 0.8rem; color: var(--text); margin-top: 0.5rem;">58 tools consumed ~55K tokens before any conversation. Discovery reduced this 85%.</div>
+            </div>
+        </div>
+    </div>
+
+    <div style="text-align: center; padding: 3rem 0; color: var(--text-dim); font-size: 0.85rem;">
+        End of diagrams &mdash; screenshot each frame individually for the article
+    </div>
+
+</div>
+</body>
+</html>

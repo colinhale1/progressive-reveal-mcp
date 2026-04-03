@@ -1,0 +1,409 @@
+{
+  "services": {
+    "data_enrichment": {
+      "name": "Data Enrichment",
+      "description": "Enrich locations with demographic, socioeconomic, and spending data. Get population stats, income breakdowns, housing profiles, and consumer spending patterns for any address or area.",
+      "tools": {
+        "get_demographics": {
+          "name": "get_demographics",
+          "description": "Get demographic data for an area around an address. Returns population, income, housing, education, employment, health, and consumer spending data. Call without a detail_category first to get a summary and discover what detail is available."
+        },
+        "enrich_layer": {
+          "name": "enrich_layer",
+          "description": "Add demographic and socioeconomic columns to an existing feature layer. Appends data variables as new fields to each feature based on its geometry."
+        },
+        "build_report": {
+          "name": "build_report",
+          "description": "Generate a formatted demographic report for a location. Returns a structured report with executive summary, demographic profile, income analysis, and market potential."
+        },
+        "create_comparison": {
+          "name": "create_comparison",
+          "description": "Compare demographic profiles across two or more locations. Returns a side-by-side analysis highlighting significant differences."
+        }
+      }
+    },
+    "geocoding": {
+      "name": "Geocoding",
+      "description": "Convert addresses to coordinates and coordinates to addresses. Supports single address lookup, batch geocoding, and reverse geocoding.",
+      "tools": {
+        "geocode_address": {
+          "name": "geocode_address",
+          "description": "Convert a street address to geographic coordinates. Returns latitude, longitude, match quality, and standardized address."
+        },
+        "reverse_geocode": {
+          "name": "reverse_geocode",
+          "description": "Convert geographic coordinates to the nearest street address. Returns address components and distance from the input point."
+        },
+        "batch_geocode": {
+          "name": "batch_geocode",
+          "description": "Geocode multiple addresses in a single request. Accepts up to 1000 addresses and returns coordinates for each."
+        }
+      }
+    },
+    "spatial_analysis": {
+      "name": "Spatial Analysis",
+      "description": "Perform geographic analysis including drive time areas, service area calculations, nearest facility routing, and proximity searches.",
+      "tools": {
+        "create_drive_time": {
+          "name": "create_drive_time",
+          "description": "Generate drive time or drive distance polygons from a location. Returns isochrone geometries for specified time breaks (e.g., 5, 10, 15 minutes)."
+        },
+        "find_nearest": {
+          "name": "find_nearest",
+          "description": "Find the nearest features from a set of locations. Returns sorted results with distances and travel times."
+        },
+        "summarize_within": {
+          "name": "summarize_within",
+          "description": "Calculate statistics for features that fall within a boundary. Returns counts, sums, averages, and other aggregations."
+        }
+      }
+    },
+    "mapping": {
+      "name": "Mapping",
+      "description": "Create, manage, and query map layers. Add features, update symbology, configure pop-ups, and publish hosted services.",
+      "tools": {
+        "query_layer": {
+          "name": "query_layer",
+          "description": "Query features from a hosted feature layer using attribute or spatial filters. Returns matching features with geometry and attributes."
+        },
+        "add_features": {
+          "name": "add_features",
+          "description": "Add new features to a hosted feature layer. Accepts geometry and attribute values for each feature."
+        },
+        "update_symbology": {
+          "name": "update_symbology",
+          "description": "Update the rendering symbology of a map layer. Supports simple, class breaks, unique values, and heatmap renderers."
+        }
+      }
+    }
+  },
+  "addresses": {
+    "123 Main Street, San Diego, CA": {
+      "geocoded": {
+        "latitude": 32.7157,
+        "longitude": -117.1611,
+        "match_quality": "exact",
+        "standardized_address": "123 Main St, San Diego, CA 92101"
+      },
+      "summary": {
+        "total_population": 48520,
+        "median_household_income": 71450,
+        "median_age": 34.2,
+        "total_housing_units": 22180,
+        "area_sq_miles": 1.8,
+        "data_vintage": "2023 ACS 5-Year Estimates"
+      },
+      "detail_categories": {
+        "population": {
+          "total_population": 48520,
+          "population_density_per_sq_mile": 26955,
+          "male_population": 24890,
+          "female_population": 23630,
+          "age_under_18": 8245,
+          "age_18_to_34": 16015,
+          "age_35_to_54": 13105,
+          "age_55_to_74": 7840,
+          "age_75_plus": 3315,
+          "median_age": 34.2,
+          "race_white": 25195,
+          "race_black": 5337,
+          "race_asian": 8248,
+          "race_hispanic_latino": 15526,
+          "race_other": 4214
+        },
+        "income": {
+          "median_household_income": 71450,
+          "mean_household_income": 89230,
+          "per_capita_income": 41280,
+          "households_below_poverty": 12.3,
+          "income_under_25k": 15.2,
+          "income_25k_to_50k": 18.7,
+          "income_50k_to_75k": 22.1,
+          "income_75k_to_100k": 16.8,
+          "income_100k_to_150k": 14.9,
+          "income_150k_plus": 12.3,
+          "gini_index": 0.46
+        },
+        "housing": {
+          "total_housing_units": 22180,
+          "occupied_units": 20850,
+          "vacant_units": 1330,
+          "vacancy_rate": 6.0,
+          "owner_occupied": 8340,
+          "renter_occupied": 12510,
+          "median_home_value": 685000,
+          "median_rent": 1920,
+          "housing_built_before_1980": 58.2,
+          "housing_built_after_2010": 8.7,
+          "median_rooms": 4.2
+        },
+        "education": {
+          "population_25_plus": 35420,
+          "less_than_high_school": 8.4,
+          "high_school_diploma": 18.2,
+          "some_college": 22.5,
+          "associates_degree": 7.8,
+          "bachelors_degree": 26.3,
+          "graduate_degree": 16.8,
+          "school_enrollment_total": 9850,
+          "enrolled_preschool_to_8": 3940,
+          "enrolled_9_to_12": 2170,
+          "enrolled_college": 3740
+        },
+        "employment": {
+          "civilian_labor_force": 28950,
+          "employed": 27240,
+          "unemployed": 1710,
+          "unemployment_rate": 5.9,
+          "industry_professional_services": 18.4,
+          "industry_education_health": 16.2,
+          "industry_retail": 10.8,
+          "industry_hospitality": 12.5,
+          "industry_military": 8.3,
+          "industry_construction": 6.1,
+          "industry_other": 27.7,
+          "mean_commute_minutes": 24.3,
+          "work_from_home_pct": 14.2
+        },
+        "health": {
+          "uninsured_rate": 8.2,
+          "with_disability": 11.4,
+          "health_facilities_nearby": 12,
+          "median_air_quality_index": 42,
+          "walkability_score": 78,
+          "food_desert_flag": false
+        },
+        "spending": {
+          "total_consumer_spending": 1284000000,
+          "spending_food_at_home": 148200000,
+          "spending_food_away": 132500000,
+          "spending_housing": 385200000,
+          "spending_transportation": 167000000,
+          "spending_healthcare": 115600000,
+          "spending_entertainment": 89500000,
+          "spending_education": 52400000,
+          "spending_apparel": 41800000,
+          "median_disposable_income": 52300
+        }
+      }
+    },
+    "4567 Ocean Blvd, Pacific Beach, CA": {
+      "geocoded": {
+        "latitude": 32.7937,
+        "longitude": -117.2536,
+        "match_quality": "exact",
+        "standardized_address": "4567 Ocean Blvd, San Diego, CA 92109"
+      },
+      "summary": {
+        "total_population": 38750,
+        "median_household_income": 82300,
+        "median_age": 31.5,
+        "total_housing_units": 18920,
+        "area_sq_miles": 2.1,
+        "data_vintage": "2023 ACS 5-Year Estimates"
+      },
+      "detail_categories": {
+        "population": {
+          "total_population": 38750,
+          "population_density_per_sq_mile": 18452,
+          "male_population": 20080,
+          "female_population": 18670,
+          "age_under_18": 4650,
+          "age_18_to_34": 15110,
+          "age_35_to_54": 10075,
+          "age_55_to_74": 6200,
+          "age_75_plus": 2715,
+          "median_age": 31.5,
+          "race_white": 27125,
+          "race_black": 1938,
+          "race_asian": 4263,
+          "race_hispanic_latino": 8138,
+          "race_other": 1286
+        },
+        "income": {
+          "median_household_income": 82300,
+          "mean_household_income": 104500,
+          "per_capita_income": 49850,
+          "households_below_poverty": 8.1,
+          "income_under_25k": 10.4,
+          "income_25k_to_50k": 14.2,
+          "income_50k_to_75k": 19.8,
+          "income_75k_to_100k": 18.5,
+          "income_100k_to_150k": 19.7,
+          "income_150k_plus": 17.4,
+          "gini_index": 0.43
+        },
+        "housing": {
+          "total_housing_units": 18920,
+          "occupied_units": 17450,
+          "vacant_units": 1470,
+          "vacancy_rate": 7.8,
+          "owner_occupied": 6415,
+          "renter_occupied": 11035,
+          "median_home_value": 925000,
+          "median_rent": 2350,
+          "housing_built_before_1980": 52.1,
+          "housing_built_after_2010": 11.3,
+          "median_rooms": 3.8
+        },
+        "education": {
+          "population_25_plus": 28200,
+          "less_than_high_school": 4.2,
+          "high_school_diploma": 12.8,
+          "some_college": 20.1,
+          "associates_degree": 6.5,
+          "bachelors_degree": 34.2,
+          "graduate_degree": 22.2,
+          "school_enrollment_total": 6280,
+          "enrolled_preschool_to_8": 2510,
+          "enrolled_9_to_12": 1380,
+          "enrolled_college": 2390
+        },
+        "employment": {
+          "civilian_labor_force": 23400,
+          "employed": 22350,
+          "unemployed": 1050,
+          "unemployment_rate": 4.5,
+          "industry_professional_services": 24.1,
+          "industry_education_health": 14.8,
+          "industry_retail": 8.2,
+          "industry_hospitality": 14.9,
+          "industry_military": 5.1,
+          "industry_construction": 4.8,
+          "industry_other": 28.1,
+          "mean_commute_minutes": 21.8,
+          "work_from_home_pct": 19.5
+        },
+        "health": {
+          "uninsured_rate": 6.1,
+          "with_disability": 8.9,
+          "health_facilities_nearby": 8,
+          "median_air_quality_index": 38,
+          "walkability_score": 82,
+          "food_desert_flag": false
+        },
+        "spending": {
+          "total_consumer_spending": 1052000000,
+          "spending_food_at_home": 121500000,
+          "spending_food_away": 115800000,
+          "spending_housing": 347200000,
+          "spending_transportation": 136800000,
+          "spending_healthcare": 84200000,
+          "spending_entertainment": 84100000,
+          "spending_education": 47300000,
+          "spending_apparel": 38600000,
+          "median_disposable_income": 61200
+        }
+      }
+    },
+    "789 University Ave, Hillcrest, CA": {
+      "geocoded": {
+        "latitude": 32.7484,
+        "longitude": -117.1584,
+        "match_quality": "exact",
+        "standardized_address": "789 University Ave, San Diego, CA 92103"
+      },
+      "summary": {
+        "total_population": 31200,
+        "median_household_income": 64800,
+        "median_age": 36.8,
+        "total_housing_units": 16450,
+        "area_sq_miles": 1.4,
+        "data_vintage": "2023 ACS 5-Year Estimates"
+      },
+      "detail_categories": {
+        "population": {
+          "total_population": 31200,
+          "population_density_per_sq_mile": 22286,
+          "male_population": 16380,
+          "female_population": 14820,
+          "age_under_18": 3120,
+          "age_18_to_34": 10920,
+          "age_35_to_54": 9360,
+          "age_55_to_74": 5460,
+          "age_75_plus": 2340,
+          "median_age": 36.8,
+          "race_white": 21840,
+          "race_black": 2808,
+          "race_asian": 3432,
+          "race_hispanic_latino": 5928,
+          "race_other": 1192
+        },
+        "income": {
+          "median_household_income": 64800,
+          "mean_household_income": 78400,
+          "per_capita_income": 38920,
+          "households_below_poverty": 14.7,
+          "income_under_25k": 18.1,
+          "income_25k_to_50k": 20.3,
+          "income_50k_to_75k": 21.5,
+          "income_75k_to_100k": 15.2,
+          "income_100k_to_150k": 13.8,
+          "income_150k_plus": 11.1,
+          "gini_index": 0.48
+        },
+        "housing": {
+          "total_housing_units": 16450,
+          "occupied_units": 15280,
+          "vacant_units": 1170,
+          "vacancy_rate": 7.1,
+          "owner_occupied": 4935,
+          "renter_occupied": 10345,
+          "median_home_value": 615000,
+          "median_rent": 1780,
+          "housing_built_before_1980": 68.5,
+          "housing_built_after_2010": 5.2,
+          "median_rooms": 3.5
+        },
+        "education": {
+          "population_25_plus": 24180,
+          "less_than_high_school": 6.8,
+          "high_school_diploma": 15.4,
+          "some_college": 21.8,
+          "associates_degree": 8.2,
+          "bachelors_degree": 28.9,
+          "graduate_degree": 18.9,
+          "school_enrollment_total": 5120,
+          "enrolled_preschool_to_8": 2050,
+          "enrolled_9_to_12": 1130,
+          "enrolled_college": 1940
+        },
+        "employment": {
+          "civilian_labor_force": 18950,
+          "employed": 17770,
+          "unemployed": 1180,
+          "unemployment_rate": 6.2,
+          "industry_professional_services": 21.3,
+          "industry_education_health": 19.4,
+          "industry_retail": 9.5,
+          "industry_hospitality": 15.8,
+          "industry_military": 2.1,
+          "industry_construction": 5.4,
+          "industry_other": 26.5,
+          "mean_commute_minutes": 22.1,
+          "work_from_home_pct": 16.8
+        },
+        "health": {
+          "uninsured_rate": 9.8,
+          "with_disability": 12.8,
+          "health_facilities_nearby": 18,
+          "median_air_quality_index": 45,
+          "walkability_score": 91,
+          "food_desert_flag": false
+        },
+        "spending": {
+          "total_consumer_spending": 842000000,
+          "spending_food_at_home": 97100000,
+          "spending_food_away": 92500000,
+          "spending_housing": 277900000,
+          "spending_transportation": 109500000,
+          "spending_healthcare": 75800000,
+          "spending_entertainment": 67400000,
+          "spending_education": 37900000,
+          "spending_apparel": 30800000,
+          "median_disposable_income": 47500
+        }
+      }
+    }
+  }
+}
