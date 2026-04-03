@@ -135,7 +135,7 @@ Two protocols, two concerns:
 
 I built a working Python MCP server that demonstrates this entire pattern. It uses mock data — no API keys or credentials needed. You can clone it, run the tests, and see progressive reveal and validation gates in action.
 
-**The repo**: [link to your repo]
+**The repo**: [github.com/colinhale1/progressive-reveal-mcp](https://github.com/colinhale1/progressive-reveal-mcp)
 
 ```bash
 # Setup
@@ -168,6 +168,6 @@ If you're building MCP servers today, design for progressive reveal from the sta
 
 ---
 
-*The working code, interactive walkthrough, and full research citations are available in the [GitHub repo](link).*
+*The working code, interactive walkthrough, and full research citations are available in the [GitHub repo](https://github.com/colinhale1/progressive-reveal-mcp).*
 
 <!-- DIAGRAM 7: Research Citations (optional) -->
