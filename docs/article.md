@@ -1,129 +1,95 @@
-# Stop Treating MCP Like an API — Progressive Reveal Is the Pattern You're Missing
+# Architecting Agent-to-Agent Systems with MCP and A2A
 
-Most teams adopting MCP (Model Context Protocol) are using it like a fancy API wrapper. They define tools, expose them to an agent, and call it a day. The agent has 30 tools in its context window, picks the one it thinks is right, and sends whatever inputs it can assemble.
+*How progressive reveal and object handoffs keep agent context clean at scale*
 
-That works — until it doesn't. Tool selection degrades. Hallucinated parameters creep in. The agent's context fills with intermediate noise. And everyone shrugs: "You can't force an LLM to do anything."
+When I started building MCP servers, I treated them like APIs — define some tools, expose them to an agent, done. It worked for simple cases. But as the tool count grew and agents started chaining calls across multiple services, things got noisy. Tool selection got worse. The agent's context filled with intermediate data it didn't need. Responses started to drift. I spent more time debugging agent behavior than building features.
 
-But MCP wasn't designed to force the LLM. It was designed to *guide* it. There's a pattern baked into the protocol that most implementations ignore: **progressive reveal**.
+The turning point was understanding that MCP isn't just an interface for agents to call tools. It's a protocol that can actively guide an agent's reasoning. And when you pair it with A2A (Agent-to-Agent protocol) for context isolation, you get an architecture that stays clean as it scales.
 
-<!-- DIAGRAM 1: API vs MCP -->
+This article walks through the pattern I landed on, so you can skip the part where you stare at your agent's context window wondering why it forgot what it was doing (I am looking at you directly copilot, claude you are fine). There's a working Python MCP server you can clone and run yourself.
 
-## What Progressive Reveal Actually Is
+![API vs MCP comparison](images/diagram-1-api-vs-mcp.png)
 
-An API is passive. The caller must already know what endpoints exist, what parameters they accept, and what to do with the response. The API sits there and waits.
+## Progressive Reveal — Letting the Server Guide the Agent
 
-MCP is active. The server **progressively reveals capabilities** — each response tells the agent what it can do next. The agent doesn't need to know everything upfront. It discovers capabilities through the protocol, layer by layer, guided at every step.
+With a typical API, the caller needs to already know what endpoints exist, what parameters they take, and what to do with the response. The caller is on its own.
 
-Here's the full shape. An agent starts knowing nothing about a platform's services and navigates to validated demographic data in four levels:
+MCP can work differently. Instead of exposing every tool upfront, the server **progressively reveals capabilities** — each response tells the agent what it can do next. The agent discovers what's available layer by layer, guided by the protocol at every step.
 
-<!-- DIAGRAM 2: Progressive Reveal Flow -->
+Here's what that looks like in practice. An agent starts knowing nothing about a platform's services and navigates to validated demographic data in four levels:
 
-Each level reveals the doors behind it:
+![Progressive reveal — 4 levels of capability discovery](images/diagram-2-progressive-reveal-flow.png)
 
-- **Level 0**: The agent calls `discover_services()`. The server responds with available service domains — data enrichment, geocoding, spatial analysis, mapping. The agent didn't know any of these existed.
-- **Level 1**: The agent picks data enrichment and calls `explore_service("data_enrichment")`. The server reveals 4 tools within that service. These tools weren't visible at Level 0.
-- **Level 2**: The agent calls `get_demographics(address)`. The server returns a summary *and a list of detail categories available for this location*. The agent now knows it can request income, housing, education detail — because the server told it, not because of training data.
-- **Level 3**: The agent calls `get_demographics(address, "income")`. Validated detail data comes back.
+Each level reveals the next set of possibilities:
 
-Four levels. Each one revealed what the agent couldn't have known before. The protocol taught the agent which questions to ask.
+- **Level 0**: The agent calls `discover_services()`. The server responds with available service domains — data enrichment, geocoding, spatial analysis, mapping. The agent didn't know any of these existed until the server told it.
+- **Level 1**: The agent picks data enrichment and calls `explore_service("data_enrichment")`. The server reveals 4 tools within that service. These weren't visible at Level 0.
+- **Level 2**: The agent calls `get_demographics(address)`. The server returns a summary along with a list of detail categories available for this location — population, income, housing, education, and more. The agent knows what to request next because the server told it, not because of training data.
+- **Level 3**: The agent calls `get_demographics(address, "income")` and gets validated detail data back.
 
-## The Validation Gates
+Four levels. Each one surfaced information the agent couldn't have known before. The protocol taught the agent which questions to ask.
 
-At every level, a validation gate runs **in code, outside the LLM**. This is the part most people miss when they say "you can't force an LLM's output."
+## Validation Gates — Checking the Agent at Every Level
 
-MCP doesn't try to force the LLM. It *checks* the LLM. The agent generates what it generates. Then a programmatic validation layer — running in code, completely separate from the model — either passes it or rejects it.
+At every level, a validation gate runs **in code, outside the LLM**. This is worth emphasizing: MCP doesn't try to force the LLM to produce correct output. It checks the output programmatically and rejects anything that doesn't conform to the schema.
 
-<!-- DIAGRAM 3: Validation Gates -->
+![Validation gates at every level](images/diagram-3-validation-gates.png)
 
-When the agent sends `service_name: "weather_forecast"`, the gate rejects it immediately. The tool function never runs. No bad data enters the system. The agent receives a structured error — which field failed, what the valid values are, what it sent — and retries with corrected inputs.
+If the agent sends `service_name: "weather_forecast"`, the gate rejects it before the tool function runs. No bad data enters the system. The agent receives a structured error explaining which field failed, what the valid values are, and what it sent. It can retry with corrected inputs.
 
-This is the difference between MCP and a descriptive API:
+This validation-and-retry loop is a meaningful difference from a typical API:
 
-- **Descriptive API**: Send whatever, hope it works. Fail silently or return garbage.
-- **MCP**: Validated against schema — rejected if wrong. Structured error, agent retries.
+- **API**: Send whatever, hope it works. Errors are often ambiguous or silent.
+- **MCP with gates**: Validated against schema, rejected if wrong. The agent gets a clear, structured error and retries.
 
-One is a suggestion. The other is enforcement.
+### What this looks like in code
 
-### What the validation layer looks like
+The Python MCP SDK handles validation automatically through Pydantic. You define tools with type hints and Field constraints, and the SDK generates JSON schemas for the agent while validating every input before your function runs:
 
-The Python MCP SDK does this automatically through Pydantic. When you define a tool with type hints and Field constraints, the SDK generates JSON schemas for the agent and validates every input before your function runs:
+![Validation layer code example](images/code-1-validation-example.png)
 
-```python
-from typing import Annotated, Literal
-from pydantic import Field
-from mcp.server.fastmcp import FastMCP
+The `Literal` type becomes an enum in the schema. The `Field` constraints become `minimum`, `maximum`, `minLength` rules. The agent sees these constraints when it discovers the tool, and the validation layer enforces them on every call. Your function only ever receives clean, validated inputs.
 
-mcp = FastMCP("my-server")
+## The Context Churn Problem
 
-DetailCategory = Literal[
-    "population", "income", "housing",
-    "education", "employment", "health", "spending",
-]
+Progressive reveal works well for guiding the agent. But there's a practical cost: **every call and response stays in the agent's context window**.
 
-@mcp.tool()
-def get_demographics(
-    address: Annotated[str, Field(
-        description="Street address to look up",
-        min_length=5,
-    )],
-    radius_meters: Annotated[int, Field(
-        description="Search radius in meters",
-        ge=100,
-        le=5000,
-    )] = 1000,
-    detail_category: Annotated[DetailCategory | None, Field(
-        description="Specific category for detailed data. "
-        "Leave empty to get a summary and discover available categories.",
-    )] = None,
-) -> dict:
-    """Get demographic data with progressive reveal."""
-    # This function ONLY runs if all inputs pass validation.
-    # Bad inputs are rejected before we get here.
-    ...
-```
+![Context churn after navigation](images/diagram-4-context-churn.png)
 
-The `Literal` type becomes an enum in the schema. The `Field` constraints become `minimum`, `maximum`, `minLength` constraints. The agent sees these constraints when it discovers the tool. The validation layer enforces them when the agent calls it. Your function only runs with clean, validated inputs.
+After navigating four levels to get income data, the agent's context contains around 4,100 characters. Only about 780 of that is the actual answer. The rest is navigation — service discovery, tool exploration, summary calls — intermediate work the agent needed to *get* the answer, not the answer itself.
 
-## Where This Breaks Down: Context Churn
+And that's for one piece of data from one service. If the user also asks for housing detail, data for a second location, or drive time analysis from a different service domain, each adds its own multi-level navigation. The context fills up with intermediate work.
 
-Progressive reveal works. The agent is guided at every step, validated at every gate. But there's a cost nobody talks about: **every call and response stays in the agent's context window**.
+Research helps quantify why this matters:
 
-<!-- DIAGRAM 4: Context Churn -->
+- **"Lost in the Middle"** (Liu et al., TACL 2024) found that LLM accuracy drops when relevant information is buried in long context. Position in the context window matters as much as whether the information is present at all.
+- **"Context Length Alone Hurts"** (EMNLP 2025) showed that performance degrades 14–85% as context length grows — even with perfect retrieval. Sheer length alone degrades output quality.
+- **"Context Rot"** (Chroma Research) demonstrated that LLMs weight all context equally. Unlike humans, they can't selectively filter noise. Every intermediate token competes for attention.
+- **Anthropic's engineering blog** reported that a 58-tool MCP setup consumed ~55K tokens before any conversation started. On-demand tool discovery reduced this by 85%.
 
-After navigating four levels to get income data, the agent's context contains ~4,100 characters. Only ~780 of that is the actual answer. The rest is navigation — service discovery, tool exploration, summary calls — intermediate work the agent needed to *get* the data, not data it needs to *give* the answer.
+Progressive reveal keeps the tool count manageable at each level. But the navigation churn still accumulates in the agent's context.
 
-And that's for one piece of data from one service. If the user also wants housing detail, or data from a second location, or drive time analysis from a different service domain — each adds its own multi-level navigation. The context fills with intermediate noise.
+## The Architecture: A2A with Object Handoffs
 
-The research on this is clear:
-
-- **"Lost in the Middle"** (Liu et al., TACL 2024) — LLM accuracy drops significantly when relevant information is buried in long context. It doesn't matter that the data is "in there somewhere." Position matters as much as presence.
-- **"Context Length Alone Hurts"** (EMNLP 2025) — Even with perfect retrieval, performance degrades 14–85% as context length grows. Not because the model can't find the information — because sheer length alone degrades output quality.
-- **"Context Rot"** (Chroma Research) — LLMs weight all context equally. Unlike humans, they cannot selectively filter noise. Every intermediate token competes for attention with the tokens that actually matter.
-- **Anthropic's engineering blog** — A 58-tool MCP setup consumed ~55K tokens before any conversation started. On-demand tool discovery reduced this by 85%.
-
-Progressive reveal helps — the agent only sees 3-5 options at each level instead of 50 tools at once. But the navigation churn still accumulates.
-
-## The Solution: A2A with Object Handoffs
-
-This is where MCP meets A2A (Agent-to-Agent protocol). Instead of the orchestrator navigating the MCP hierarchy directly, it delegates to a **focused sub-agent**.
+This is where MCP and A2A (Agent-to-Agent protocol) come together. Instead of the orchestrator navigating the MCP hierarchy directly, it delegates to a **focused sub-agent** via A2A.
 
 The sub-agent does all the work — service discovery, tool exploration, progressive reveal, validation retries — in its own **isolated context**. When it's done, it returns one structured result: an **object handoff**.
 
-The orchestrator never sees the intermediate calls. Its context stays clean.
+The orchestrator never sees the intermediate calls. Its context stays focused on what matters.
 
-<!-- DIAGRAM 5: Architecture Comparison -->
+![Direct calls vs sub-agent with object handoff](images/diagram-5-architecture-comparison.png)
 
-The numbers are concrete. Direct MCP calls: ~4,100 characters of navigation noise in the orchestrator's context. Sub-agent with object handoff: ~765 characters of clean, validated data. That's a **5.4x reduction** in context noise — and it scales linearly as you add more service domains.
+The numbers tell the story. Direct MCP calls put ~4,100 characters of navigation noise in the orchestrator's context. A sub-agent with an object handoff delivers ~765 characters of clean, validated data. That's a **5.4x reduction** in context noise — and it scales linearly as you add more service domains.
 
-<!-- DIAGRAM 6: Full Architecture -->
+![MCP + A2A full architecture](images/diagram-6-full-architecture.png)
 
-The pattern:
+Here's the flow:
 
 1. **User** asks the orchestrator a question
 2. **Orchestrator** delegates to a domain-specific sub-agent via A2A
-3. **Sub-agent** connects to the relevant MCP server, navigates the progressive reveal hierarchy, validates at every gate, gets the data
+3. **Sub-agent** connects to the relevant MCP server, navigates the progressive reveal hierarchy, validates at every gate, and gets the data
 4. **Sub-agent** returns one structured result — the object handoff
-5. **Orchestrator** receives the clean result. It never saw `discover_services()`. Never saw `explore_service()`. Just the validated answer.
+5. **Orchestrator** receives the clean result. It never saw `discover_services()` or `explore_service()`. Just the validated answer.
 6. The sub-agent's context is **disposed**. It did its job and is gone.
 
 Two protocols, two concerns:
@@ -133,41 +99,29 @@ Two protocols, two concerns:
 
 ## Try It Yourself
 
-I built a working Python MCP server that demonstrates this entire pattern. It uses mock data — no API keys or credentials needed. You can clone it, run the tests, and see progressive reveal and validation gates in action.
+I built a working Python MCP server that demonstrates this pattern end to end. It uses mock data so there are no API keys or credentials needed. You can clone it, run the tests, and see the progressive reveal and validation gates in action.
 
 **The repo**: [github.com/colinhale1/progressive-reveal-mcp](https://github.com/colinhale1/progressive-reveal-mcp)
 
-```bash
-# Setup
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# See the full 4-level navigation + context comparison
-python3 tests/test_progressive_reveal.py
-
-# See validation gates accepting and rejecting at every level
-python3 tests/test_gates.py
-
-# Connect with MCP Inspector
-npx @modelcontextprotocol/inspector python3 src/server.py
-```
+![Setup and run commands](images/code-2-setup-and-run.png)
 
 The server implements:
+
 - `discover_services()` — Level 0, service catalog
 - `explore_service(name)` — Level 1, tool discovery within a service
 - `get_demographics(address, category?)` — Levels 2-3, progressive reveal within a tool
-- Plus stub tools (`enrich_layer`, `build_report`, `create_comparison`) so the agent has real choices
+- Plus stub tools (`enrich_layer`, `build_report`, `create_comparison`) so the agent has real choices at each level
 
-## The Takeaway
+## Wrapping Up
 
-MCP is not an API wrapper. It's a protocol that actively shapes how agents reason. Progressive reveal — layered capability discovery with validation gates at every boundary — is the pattern that makes it work.
+Progressive reveal gives your MCP server the ability to guide agent reasoning — layered capability discovery with validation gates at every boundary. But on its own, it creates context churn as the navigation steps accumulate.
 
-But progressive reveal alone creates context churn. Every navigation step stays in the agent's context window, and research shows that degrades output quality measurably. The solution is combining MCP with A2A: focused sub-agents that navigate the protocol in isolated contexts and return clean results through object handoffs.
+Pairing MCP with A2A solves this. Focused sub-agents navigate the protocol in isolated contexts and return clean results through object handoffs. The orchestrator stays focused. The context stays clean.
 
-If you're building MCP servers today, design for progressive reveal from the start. Your future architecture — the one with multiple service domains, orchestrator agents, and context isolation — will thank you.
+If you're building MCP servers, designing for progressive reveal early makes it much easier to layer in A2A context isolation later. The architecture scales naturally from there.
 
 ---
 
 *The working code, interactive walkthrough, and full research citations are available in the [GitHub repo](https://github.com/colinhale1/progressive-reveal-mcp).*
 
-<!-- DIAGRAM 7: Research Citations (optional) -->
+![Research citations](images/diagram-7-research-citations.png)

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Code Blocks</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --border: #475569;
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+            --accent: #38bdf8;
+            --green: #4ade80;
+            --orange: #fb923c;
+            --purple: #a78bfa;
+            --red: #f87171;
+            --yellow: #fbbf24;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.7;
+        }
+        .container { max-width: 860px; margin: 0 auto; padding: 2rem; }
+
+        h1 {
+            font-size: 1.4rem; text-align: center; color: var(--text-dim);
+            margin-bottom: 3rem;
+        }
+
+        .code-frame {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin: 3rem 0;
+            overflow: hidden;
+        }
+
+        .code-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .code-dot {
+            width: 12px; height: 12px; border-radius: 50%;
+        }
+        .code-dot.r { background: #ff5f57; }
+        .code-dot.y { background: #febc2e; }
+        .code-dot.g { background: #28c840; }
+
+        .code-lang {
+            margin-left: auto;
+            font-size: 0.7rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+        }
+
+        .code-body {
+            padding: 1.5rem;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
+            line-height: 1.65;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        /* Syntax colors */
+        .kw { color: var(--purple); }       /* keywords */
+        .fn { color: var(--accent); }       /* function names */
+        .st { color: var(--green); }        /* strings */
+        .cm { color: var(--text-dim); font-style: italic; }  /* comments */
+        .dc { color: var(--yellow); }       /* decorators */
+        .tp { color: var(--orange); }       /* types */
+        .op { color: var(--text-dim); }     /* operators */
+        .nm { color: var(--orange); }       /* numbers */
+        .pr { color: var(--text); }         /* parameters */
+
+        .section-label {
+            color: var(--text-dim);
+            font-size: 0.85rem;
+            margin: 4rem 0 0.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <h1>Code Blocks for Article — Screenshot Each Frame</h1>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- CODE 1: Python MCP Server — Validation Example -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Code Block 1 — Validation Layer Example</div>
+    <div class="code-frame" id="code-1">
+        <div class="code-header">
+            <span class="code-dot r"></span>
+            <span class="code-dot y"></span>
+            <span class="code-dot g"></span>
+            <span class="code-lang">Python</span>
+        </div>
+        <div class="code-body"><span class="kw">from</span> typing <span class="kw">import</span> <span class="tp">Annotated</span>, <span class="tp">Literal</span>
+<span class="kw">from</span> pydantic <span class="kw">import</span> <span class="tp">Field</span>
+<span class="kw">from</span> mcp.server.fastmcp <span class="kw">import</span> <span class="tp">FastMCP</span>
+
+<span class="pr">mcp</span> <span class="op">=</span> <span class="fn">FastMCP</span>(<span class="st">"my-server"</span>)
+
+<span class="tp">DetailCategory</span> <span class="op">=</span> <span class="tp">Literal</span>[
+    <span class="st">"population"</span>, <span class="st">"income"</span>, <span class="st">"housing"</span>,
+    <span class="st">"education"</span>, <span class="st">"employment"</span>, <span class="st">"health"</span>, <span class="st">"spending"</span>,
+]
+
+<span class="dc">@mcp.tool()</span>
+<span class="kw">def</span> <span class="fn">get_demographics</span>(
+    <span class="pr">address</span>: <span class="tp">Annotated</span>[<span class="tp">str</span>, <span class="tp">Field</span>(
+        <span class="pr">description</span>=<span class="st">"Street address to look up"</span>,
+        <span class="pr">min_length</span>=<span class="nm">5</span>,
+    )],
+    <span class="pr">radius_meters</span>: <span class="tp">Annotated</span>[<span class="tp">int</span>, <span class="tp">Field</span>(
+        <span class="pr">description</span>=<span class="st">"Search radius in meters"</span>,
+        <span class="pr">ge</span>=<span class="nm">100</span>,
+        <span class="pr">le</span>=<span class="nm">5000</span>,
+    )] = <span class="nm">1000</span>,
+    <span class="pr">detail_category</span>: <span class="tp">Annotated</span>[<span class="tp">DetailCategory</span> | <span class="tp">None</span>, <span class="tp">Field</span>(
+        <span class="pr">description</span>=<span class="st">"Specific category for detailed data. "</span>
+        <span class="st">"Leave empty to get a summary and discover available categories."</span>,
+    )] = <span class="tp">None</span>,
+) -> <span class="tp">dict</span>:
+    <span class="st">"""Get demographic data with progressive reveal."""</span>
+    <span class="cm"># This function ONLY runs if all inputs pass validation.</span>
+    <span class="cm"># Bad inputs are rejected before we get here.</span>
+    ...</div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════ -->
+    <!-- CODE 2: Setup / Run Commands -->
+    <!-- ════════════════════════════════════════════════════════ -->
+    <div class="section-label">Code Block 2 — Setup and Run</div>
+    <div class="code-frame" id="code-2">
+        <div class="code-header">
+            <span class="code-dot r"></span>
+            <span class="code-dot y"></span>
+            <span class="code-dot g"></span>
+            <span class="code-lang">Bash</span>
+        </div>
+        <div class="code-body"><span class="cm"># Setup</span>
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+<span class="cm"># See the full 4-level navigation + context comparison</span>
+python3 tests/test_progressive_reveal.py
+
+<span class="cm"># See validation gates accepting and rejecting at every level</span>
+python3 tests/test_gates.py
+
+<span class="cm"># Connect with MCP Inspector</span>
+npx @modelcontextprotocol/inspector python3 src/server.py</div>
+    </div>
+
+</div>
+</body>
+</html>
